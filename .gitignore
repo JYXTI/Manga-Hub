@@ -1,0 +1,14 @@
+# Java/Gradle build output
+.gradle/
+**/build/
+local.properties
+
+# Signing material - never commit these files
+*.jks
+*.keystore
+signingkey.jks
+manga-hub-release.jks
+
+# Local generated outputs
+*.apk
+*.aab
