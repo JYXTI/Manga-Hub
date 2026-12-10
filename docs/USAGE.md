@@ -1,17 +1,28 @@
 # Using Manga Hub
 
-Manga Hub is a directory and personal guide, not an extension repository index itself.
+Manga Hub is a Mihon-compatible mirror endpoint for the Keiyoushi extension repository.
 
-## Important distinction
+## Add it to Mihon
 
-Mihon expects an extension repository index in the format supported by your installed app. A GitHub README or a list of upstream links cannot be added as an extension repository.
+After the first GitHub Actions sync completes successfully, add:
 
-To install an upstream source, follow that project's current official instructions and paste its published index URL into Mihon's **Extension repos** settings.
+```
+https://github.com/JYXTI/Manga-Hub/raw/repo/index.pb
+```
 
-## Current catalogue
+In Mihon, open **Browse → Extensions → Extension repos → Add**, paste the URL, and save it. The menu wording can vary by version.
 
-See [sources.md](sources.md).
+## What the mirror does
 
-## Updating this catalogue
+- Copies the published Keiyoushi `repo` branch to Manga Hub's `repo` branch.
+- Keeps upstream extension package signatures and signing-key fingerprint unchanged.
+- Keeps APK download links pointing to upstream releases.
+- Refreshes automatically every six hours; it can also be run manually from GitHub Actions.
 
-Edit `sources.md` and add verified upstream projects. Keep the original maintainers' URLs and documentation.
+## Safety
+
+Only trust the exact repository URL you added. Mihon warns that third-party extensions can access app data and may contain malicious code. See [Mihon's extension safety guidance](https://mihon.app/docs/faq/browse/extensions).
+
+## Current upstream catalogue
+
+See [sources.md](../sources.md). This is currently a mirror of one upstream, not yet a merged index of multiple independent repositories.
