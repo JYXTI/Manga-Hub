@@ -1,0 +1,65 @@
+name: Request a manga website
+description: Ask to add a website as a source in Manga Hub
+title: "[Source request] "
+labels:
+  - source-request
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit one website per request. A Mihon source needs a dedicated extension; entering a URL alone cannot turn a website into a source.
+  - type: input
+    id: source_name
+    attributes:
+      label: Website name
+      placeholder: Example Manga
+    validations:
+      required: true
+  - type: input
+    id: website_url
+    attributes:
+      label: Website URL
+      description: Use the website's normal public homepage URL.
+      placeholder: https://example.com
+    validations:
+      required: true
+  - type: input
+    id: sample_manga
+    attributes:
+      label: Example manga page
+      description: A public title page helps us inspect how the site is structured.
+      placeholder: https://example.com/series/example
+    validations:
+      required: false
+  - type: input
+    id: sample_chapter
+    attributes:
+      label: Example chapter page
+      description: A public chapter URL helps test page parsing and image loading.
+      placeholder: https://example.com/chapter/example
+    validations:
+      required: false
+  - type: input
+    id: languages
+    attributes:
+      label: Content language
+      placeholder: English, Japanese, Korean, Chinese, etc.
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes
+      description: Mention useful details such as whether the pages are public, whether an account is required, or any errors you see.
+      placeholder: Optional details
+    validations:
+      required: false
+  - type: checkboxes
+    id: confirmation
+    attributes:
+      label: Confirmation
+      options:
+        - label: I understand that a source extension must be developed and that requests are not guaranteed.
+          required: true
+        - label: I am not asking for access-control, paywall, or DRM circumvention.
+          required: true
