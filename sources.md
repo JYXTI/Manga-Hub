@@ -1,19 +1,18 @@
-# Extension sources
+# Upstream extension sources
 
-This file lists upstream projects. It does not mirror or redistribute their APKs.
+Manga Hub currently mirrors one verified, Mihon-compatible upstream repository.
 
 ## Keiyoushi
 
 - Project: https://github.com/keiyoushi/extensions
-- Repository index: use the current URL and installation instructions published in the upstream README.
-- Notes: community-maintained Mihon-compatible extension repository.
+- Upstream index: https://github.com/keiyoushi/extensions/raw/repo/index.pb
+- Source code: https://github.com/keiyoushi/extensions-source
+- Purpose: community-maintained extension repository for Mihon and compatible forks.
 
-## Adding another source
+Manga Hub's scheduled workflow synchronizes the published `repo` branch from Keiyoushi. APK download links and the upstream signing-key fingerprint are preserved.
 
-Before listing a source, verify that it:
-1. Explicitly supports Mihon or the installed Mihon version.
-2. Publishes installation instructions and a repository index.
-3. Has a clear maintainer and update history.
-4. Provides source code or meaningful provenance for its extensions.
+## Additional sources
 
-Add only the upstream project URL and its official setup instructions here. Do not copy APKs, alter signatures, or invent index URLs.
+No second upstream has been added yet. A separate repository should only be included after verifying Mihon compatibility, maintenance status, provenance, index format, and signing-key behavior.
+
+A genuine combined index needs to merge valid extension metadata, not concatenate `index.pb` files. Until that work is implemented and tested, Manga Hub remains a mirror of Keiyoushi rather than claiming to aggregate multiple upstreams.
