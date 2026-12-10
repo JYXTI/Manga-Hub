@@ -1,28 +1,33 @@
 # Using Manga Hub
 
-Manga Hub is a Mihon-compatible mirror endpoint for the Keiyoushi extension repository.
+Manga Hub provides two Mihon-compatible repository channels.
 
-## Add it to Mihon
+## Keiyoushi mirror
 
-After the first GitHub Actions sync completes successfully, add:
+Add this URL to Mihon:
 
 ```
 https://github.com/JYXTI/Manga-Hub/raw/repo/index.pb
 ```
 
-In Mihon, open **Browse → Extensions → Extension repos → Add**, paste the URL, and save it. The menu wording can vary by version.
+This mirrors Keiyoushi's published extension index and preserves its original signing information.
 
-## What the mirror does
+## Manga Hub Custom
 
-- Copies the published Keiyoushi `repo` branch to Manga Hub's `repo` branch.
-- Keeps upstream extension package signatures and signing-key fingerprint unchanged.
-- Keeps APK download links pointing to upstream releases.
-- Refreshes automatically every six hours; it can also be run manually from GitHub Actions.
+After the first custom extension has been built and published, add:
 
-## Safety
+```
+https://github.com/JYXTI/Manga-Hub/raw/custom-repo/index.pb
+```
 
-Only trust the exact repository URL you added. Mihon warns that third-party extensions can access app data and may contain malicious code. See [Mihon's extension safety guidance](https://mihon.app/docs/faq/browse/extensions).
+This index is for extensions built specifically for Manga Hub websites. It does not exist until the first successful signed custom build.
 
-## Current upstream catalogue
+## Add a repository in Mihon
 
-See [sources.md](../sources.md). This is currently a mirror of one upstream, not yet a merged index of multiple independent repositories.
+Open **Browse → Extensions → Extension repos → Add**, paste the relevant URL, and save it. The menu wording may vary by Mihon version. Refresh the Extensions screen afterwards.
+
+## Important safety note
+
+Only add repository URLs that you trust and verify. Mihon warns that third-party repositories and extensions have full access to the app and may contain malicious code. See [Mihon's extension safety guidance](https://mihon.app/docs/faq/browse/extensions).
+
+For custom source development, see [CUSTOM-EXTENSIONS.md](CUSTOM-EXTENSIONS.md).
