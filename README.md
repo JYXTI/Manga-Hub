@@ -16,7 +16,7 @@ In Mihon, open **Browse → Extensions → Extension repos → Add** (labels var
 
 ## Request your own website
 
-Use the [Request a manga website form](https://github.com/JYXTI/Manga-Hub/issues/new?template=request-source.yml) to submit a website you want supported.
+Use the [Request a manga website form](https://github.com/JYXTI/Manga-Hub/issues/new?template=add_website.yml) to submit a website you want supported.
 
 Please include the website homepage and, when possible, one public manga page and one chapter page. We will need to inspect the site's structure and develop a compatible Mihon extension. A URL by itself cannot be added as a working Mihon source, and not every website will be technically compatible.
 
