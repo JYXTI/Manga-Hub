@@ -2,25 +2,42 @@
 
 A personal Mihon-compatible extension project, maintained by **JYXTI**.
 
-Manga Hub currently mirrors the published extension index from [Keiyoushi](https://github.com/keiyoushi/extensions). It preserves the upstream APK signing-key fingerprint and download links. Custom website sources are a separate development task: each website needs a compatible extension before Mihon can browse it.
+Manga Hub has two separate repository channels:
 
-## Add Manga Hub to Mihon
+- **Keiyoushi mirror**: a regularly synchronized copy of the published Keiyoushi extension index.
+- **Manga Hub Custom**: a separate index for extensions built specifically for websites selected for this project.
 
-After the sync workflow has completed successfully, add this repository URL in Mihon:
+Each website needs a compatible extension before Mihon can browse it. A website URL alone is not an installable source.
+
+## Add the repositories to Mihon
+
+### Keiyoushi mirror
 
 ```
 https://github.com/JYXTI/Manga-Hub/raw/repo/index.pb
 ```
 
-In Mihon, open **Browse → Extensions → Extension repos → Add** (labels vary by app version), paste the URL, and save it. Refresh the Extensions screen afterwards.
+### Manga Hub Custom
 
-## Request your own website
+This URL becomes available only after the first custom extension is built and published:
 
-Use the [Request a manga website form](https://github.com/JYXTI/Manga-Hub/issues/new?template=add_website.yml) to submit a website you want supported.
+```
+https://github.com/JYXTI/Manga-Hub/raw/custom-repo/index.pb
+```
 
-Please include the website homepage and, when possible, one public manga page and one chapter page. We will need to inspect the site's structure and develop a compatible Mihon extension. A URL by itself cannot be added as a working Mihon source, and not every website will be technically compatible.
+In Mihon, open **Browse → Extensions → Extension repos → Add**, paste a repository URL, and save it. Add both separately if you want both catalogues. Refresh the Extensions screen afterwards.
 
-Requests do not guarantee that an extension can be built. Manga Hub will not build extensions intended to bypass logins, paywalls, DRM, or other access controls.
+## Request websites
+
+Use the [Request a manga website form](https://github.com/JYXTI/Manga-Hub/issues/new?template=add_website.yml). Submit one website per request; you can submit as many separate requests as you need. The form includes a content classification field so general, mixed, and adult catalogues can be labelled accurately.
+
+GitHub issues in this public repository are visible to the public. Do not include passwords, private account information, session cookies, or other secrets. Submitting a request does not automatically create an extension or guarantee that a site can be supported.
+
+## Custom extension development
+
+See [docs/CUSTOM-EXTENSIONS.md](docs/CUSTOM-EXTENSIONS.md) for the Kotlin starter template, one-time signing setup, build workflow, release process, and custom repository index.
+
+The build workflow does not read GitHub issue requests. A website must be deliberately selected and implemented as a source module under `custom-sources/<language>/<slug>` before it can be built.
 
 ## Automatic Keiyoushi sync
 
@@ -30,23 +47,8 @@ The workflow in `.github/workflows/sync-keiyoushi.yml`:
 - mirrors the published Keiyoushi `repo` branch into Manga Hub's `repo` branch;
 - preserves Keiyoushi's signing-key fingerprint and extension download URLs.
 
-The current `repo` branch is a Keiyoushi mirror. It does not yet contain custom website extensions. Custom extensions need their own build and publishing pipeline before being included safely alongside the mirrored catalogue.
-
-## Current source
-
-See [sources.md](sources.md) for the upstream repository details.
-
-## Roadmap
-
-- [x] Create the Manga Hub project and documentation.
-- [x] Set up an automated Keiyoushi mirror.
-- [x] Add a form for requesting custom websites.
-- [ ] Develop and test the first custom website extension.
-- [ ] Publish custom extensions with a stable signing key.
-- [ ] Integrate custom extensions with the mirrored repository index.
-
-A combined catalogue must preserve valid extension metadata, APK download URLs, and signing information. Repository index files cannot simply be concatenated.
+Custom extensions use their own signing key and the separate `custom-repo` branch. The two index files must remain separate because each index declares the signing key trusted for its extension packages.
 
 ## Disclaimer
 
-Manga Hub is an independent community project. It is not affiliated with or endorsed by Mihon, Tachiyomi, or Keiyoushi. Extensions connect to third-party websites; availability, compatibility, code, and content are controlled by their respective maintainers.
+Manga Hub is an independent project. It is not affiliated with or endorsed by Mihon, Tachiyomi, or Keiyoushi. Extensions connect to third-party websites; availability, compatibility, code, and content are controlled by their respective maintainers.
