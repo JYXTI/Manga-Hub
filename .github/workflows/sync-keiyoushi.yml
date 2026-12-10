@@ -1,0 +1,67 @@
+name: Sync Keiyoushi extension repository
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 */6 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/sync-keiyoushi.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manga-hub-repository-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out Manga Hub
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download upstream repository index
+        run: |
+          git clone --depth 1 --single-branch --branch repo https://github.com/keiyoushi/extensions.git "$RUNNER_TEMP/keiyoushi-repo"
+
+      - name: Publish the Mihon repository branch
+        env:
+          UPSTREAM_DIR: ${{ runner.temp }}/keiyoushi-repo
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git fetch origin repo || true
+          if git show-ref --verify --quiet refs/remotes/origin/repo; then
+            git switch --force-create repo origin/repo
+          else
+            git switch --orphan repo
+          fi
+
+          git rm -rf . >/dev/null 2>&1 || true
+          git clean -fdx
+
+          rsync -a --delete --exclude='.git/' "$UPSTREAM_DIR/" ./
+
+          # Keep the upstream signing-key fingerprint intact. Only change
+          # the repository label and index endpoint to this mirror.
+          jq --arg index "https://github.com/JYXTI/Manga-Hub/raw/repo/index.pb" \
+             --arg name "Manga Hub" \
+             --arg website "https://github.com/JYXTI/Manga-Hub" \
+             '.index_v2 = $index | .meta.name = $name | .meta.website = $website' \
+             repo.json > repo.json.tmp
+          mv repo.json.tmp repo.json
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Manga Hub is already up to date."
+          else
+            git commit -m "Sync Keiyoushi extension repository"
+            git push origin repo
+          fi
