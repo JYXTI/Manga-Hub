@@ -1,0 +1,81 @@
+name: Request a custom manga website
+description: Suggest a website you'd like to read through Manga Hub.
+title: "[Source request]: "
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A website cannot be added to Mihon by URL alone. Each site needs a compatible extension that understands its search, manga pages, chapters, and image pages. This form collects the details needed to build and test one.
+
+  - type: input
+    id: site_url
+    attributes:
+      label: Website URL
+      description: The main public URL of the manga website.
+      placeholder: https://example.com
+    validations:
+      required: true
+
+  - type: input
+    id: site_name
+    attributes:
+      label: Website name
+      placeholder: Example Manga
+    validations:
+      required: true
+
+  - type: dropdown
+    id: language
+    attributes:
+      label: Main content language
+      options:
+        - English
+        - Japanese
+        - Korean
+        - Chinese
+        - Hindi
+        - Bengali
+        - Assamese
+        - Other / multiple
+    validations:
+      required: true
+
+  - type: input
+    id: sample_title
+    attributes:
+      label: Example manga/series page
+      description: Paste a public series page if possible.
+      placeholder: https://example.com/series/example
+    validations:
+      required: false
+
+  - type: input
+    id: sample_chapter
+    attributes:
+      label: Example chapter page
+      description: Helps verify chapter lists and page images.
+      placeholder: https://example.com/chapter/example
+    validations:
+      required: false
+
+  - type: dropdown
+    id: access
+    attributes:
+      label: How is the website accessed?
+      options:
+        - Public, no account needed
+        - Account needed for some features
+        - Login required
+        - Not sure
+    validations:
+      required: true
+
+  - type: textarea
+    id: notes
+    attributes:
+      label: Extra details
+      description: Mention search, filters, mirrors, or anything unusual about the site.
+      placeholder: What should the extension support?
+    validations:
+      required: false
