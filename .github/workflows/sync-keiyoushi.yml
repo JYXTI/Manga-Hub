@@ -21,10 +21,19 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out Manga Hub
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Initialize Manga Hub using SHA-256 Git objects
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth_header"
+
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          git checkout -B main refs/remotes/origin/main
 
       - name: Download upstream repository index
         run: |
@@ -37,16 +46,14 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git fetch origin repo || true
-          if git show-ref --verify --quiet refs/remotes/origin/repo; then
-            git switch --force-create repo origin/repo
+          if git fetch --no-tags origin refs/heads/repo:refs/remotes/origin/repo 2>/dev/null; then
+            git switch --force-create repo refs/remotes/origin/repo
           else
             git switch --orphan repo
           fi
 
           git rm -rf . >/dev/null 2>&1 || true
           git clean -fdx
-
           rsync -a --delete --exclude='.git/' "$UPSTREAM_DIR/" ./
 
           # Keep the upstream signing-key fingerprint intact. Only change
