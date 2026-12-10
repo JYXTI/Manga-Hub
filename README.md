@@ -4,9 +4,20 @@ A personal Mihon-compatible extension repository endpoint, maintained by **JYXTI
 
 Manga Hub currently mirrors the published extension index from [Keiyoushi](https://github.com/keiyoushi/extensions). It keeps the upstream APK signing-key fingerprint and download links intact; it does not re-sign, modify, or claim ownership of third-party extensions.
 
+## First sync
+
+The first automated run needs to be started manually:
+
+1. Open [Manga Hub Actions](https://github.com/JYXTI/Manga-Hub/actions/workflows/sync-keiyoushi.yml).
+2. Select **Sync Keiyoushi extension repository**.
+3. Click **Run workflow**, keep the `main` branch selected, and confirm **Run workflow**.
+4. Open the run and wait for the `sync` job to finish successfully.
+
+The workflow initializes Git with SHA-256 object format to match this repository's GitHub setting.
+
 ## Add Manga Hub to Mihon
 
-After the first sync finishes successfully, add this repository URL in Mihon:
+Only after the first sync succeeds, add this repository URL in Mihon:
 
 ```
 https://github.com/JYXTI/Manga-Hub/raw/repo/index.pb
@@ -24,7 +35,7 @@ The GitHub Actions workflow in `.github/workflows/sync-keiyoushi.yml`:
 - syncs the published `repo` branch from Keiyoushi into Manga Hub's `repo` branch;
 - keeps the upstream signing-key fingerprint and extension download URLs unchanged.
 
-The first workflow run creates the `repo` branch and publishes `index.pb`. Wait for that run to complete successfully before adding the Manga Hub URL to Mihon.
+The first workflow run creates the `repo` branch and publishes `index.pb`. Do not add the Mihon URL until that run succeeds.
 
 ## Current source
 
