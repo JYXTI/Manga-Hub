@@ -24,7 +24,7 @@ jobs:
     steps:
       - name: Initialize Manga Hub checkout (SHA-256 Git format)
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           git init --object-format=sha256 "$GITHUB_WORKSPACE"
           cd "$GITHUB_WORKSPACE"
@@ -45,17 +45,19 @@ jobs:
             find custom-sources -mindepth 3 -maxdepth 3 -type f -name build.gradle.kts -print 2>/dev/null | sort
           )
 
-          if (( \${#BUILD_FILES[@]} == 0 )); then
-            echo "No custom source modules exist yet. The template is not an extension."
+          if (( ${#BUILD_FILES[@]} == 0 )); then
+            echo "has_modules=false" >> "$GITHUB_OUTPUT"
+            echo "No custom source modules exist yet. The template is not an extension; nothing to build."
             exit 0
           fi
+          echo "has_modules=true" >> "$GITHUB_OUTPUT"
 
           : > "$RUNNER_TEMP/modules.txt"
-          for build_file in "\${BUILD_FILES[@]}"; do
+          for build_file in "${BUILD_FILES[@]}"; do
             module_dir="$(dirname "$build_file")"
-            relative="\${module_dir#custom-sources/}"
-            lang="\${relative%%/*}"
-            slug="\${relative#*/}"
+            relative="${module_dir#custom-sources/}"
+            lang="${relative%%/*}"
+            slug="${relative#*/}"
 
             [[ "$slug" != */* ]] || { echo "Invalid module path: $module_dir"; exit 1; }
             [[ "$lang" =~ ^[a-z]{2,3}$ ]] || { echo "Invalid language folder: $lang"; exit 1; }
@@ -68,21 +70,23 @@ jobs:
           cat "$RUNNER_TEMP/modules.txt"
 
       - name: Check signing configuration
+        if: steps.modules.outputs.has_modules == 'true'
         env:
-          SIGNING_KEY: \${{ secrets.SIGNING_KEY }}
-          ALIAS: \${{ secrets.ALIAS }}
-          KEY_STORE_PASSWORD: \${{ secrets.KEY_STORE_PASSWORD }}
-          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD; do
-            if [[ -z "\${!name:-}" ]]; then
+            if [[ -z "${!name:-}" ]]; then
               echo "::error::Missing GitHub Actions secret: $name. Follow docs/CUSTOM-EXTENSIONS.md."
               exit 1
             fi
           done
 
       - name: Clone only the required Keiyoushi build infrastructure
+        if: steps.modules.outputs.has_modules == 'true'
         run: |
           set -euo pipefail
           UPSTREAM_DIR="$RUNNER_TEMP/extensions-source"
@@ -96,20 +100,23 @@ jobs:
           done < "$RUNNER_TEMP/modules.txt"
 
       - name: Set up Java
+        if: steps.modules.outputs.has_modules == 'true'
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "25"
 
       - name: Set up Gradle
+        if: steps.modules.outputs.has_modules == 'true'
         uses: gradle/actions/setup-gradle@v4
 
       - name: Sign and build custom extensions
+        if: steps.modules.outputs.has_modules == 'true'
         env:
-          SIGNING_KEY: \${{ secrets.SIGNING_KEY }}
-          ALIAS: \${{ secrets.ALIAS }}
-          KEY_STORE_PASSWORD: \${{ secrets.KEY_STORE_PASSWORD }}
-          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+          ALIAS: ${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: ${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           set -euo pipefail
           UPSTREAM_DIR="$RUNNER_TEMP/extensions-source"
@@ -126,7 +133,7 @@ jobs:
           )
 
           cd "$UPSTREAM_DIR"
-          ./gradlew --no-daemon "\${MODULES[@]}"
+          ./gradlew --no-daemon "${MODULES[@]}"
 
           while IFS= read -r info_file; do
             [[ -n "$info_file" ]] || continue
@@ -147,14 +154,15 @@ jobs:
           echo "$FINGERPRINT" > "$RUNNER_TEMP/manga-hub-signing-fingerprint.txt"
 
       - name: Publish signed APKs as a GitHub release
+        if: steps.modules.outputs.has_modules == 'true'
         env:
-          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          TAG="mangahub-custom-\${GITHUB_SHA:0:12}"
+          TAG="mangahub-custom-${GITHUB_SHA:0:12}"
           ARTIFACTS_DIR="$RUNNER_TEMP/manga-hub-artifacts"
           mapfile -d '' ASSETS < <(find "$ARTIFACTS_DIR" -type f \( -name '*.apk' -o -name '*.jar' \) -print0)
-          if (( \${#ASSETS[@]} == 0 )); then
+          if (( ${#ASSETS[@]} == 0 )); then
             echo "::error::No APK/JAR assets found."
             exit 1
           fi
@@ -164,9 +172,10 @@ jobs:
               --title "Manga Hub custom extensions $TAG" \
               --notes "Automated signed custom extension build from Manga Hub commit $GITHUB_SHA."
           fi
-          gh release upload "$TAG" "\${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+          gh release upload "$TAG" "${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Generate Mihon v2 repository index
+        if: steps.modules.outputs.has_modules == 'true'
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/protobuf"
@@ -175,7 +184,7 @@ jobs:
             -o "$RUNNER_TEMP/protobuf/index_pb2.py"
           python -m pip install --disable-pip-version-check "protobuf==7.35.1"
 
-          TAG="mangahub-custom-\${GITHUB_SHA:0:12}"
+          TAG="mangahub-custom-${GITHUB_SHA:0:12}"
           FINGERPRINT="$(cat "$RUNNER_TEMP/manga-hub-signing-fingerprint.txt")"
           PYTHONPATH="$RUNNER_TEMP/protobuf" python scripts/publish_custom_repo.py \
             "$RUNNER_TEMP/manga-hub-artifacts" \
@@ -184,6 +193,7 @@ jobs:
             "$FINGERPRINT"
 
       - name: Publish the separate custom-repo branch
+        if: steps.modules.outputs.has_modules == 'true'
         run: |
           set -euo pipefail
           cd "$GITHUB_WORKSPACE"
