@@ -1,0 +1,209 @@
+name: Build custom Mihon extensions
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "custom-sources/**"
+      - "scripts/publish_custom_repo.py"
+      - ".github/workflows/build-custom-extensions.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manga-hub-custom-extension-publish
+  cancel-in-progress: false
+
+jobs:
+  build-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Initialize Manga Hub checkout (SHA-256 Git format)
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          git init --object-format=sha256 "$GITHUB_WORKSPACE"
+          cd "$GITHUB_WORKSPACE"
+          git remote add origin "https://github.com/$GITHUB_REPOSITORY.git"
+
+          auth_header="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $auth_header"
+
+          git fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+          git checkout -B main refs/remotes/origin/main
+
+      - name: Find custom extension modules
+        id: modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t BUILD_FILES < <(
+            find custom-sources -mindepth 3 -maxdepth 3 -type f -name build.gradle.kts -print 2>/dev/null | sort
+          )
+
+          if (( \${#BUILD_FILES[@]} == 0 )); then
+            echo "No custom source modules exist yet. The template is not an extension."
+            exit 0
+          fi
+
+          : > "$RUNNER_TEMP/modules.txt"
+          for build_file in "\${BUILD_FILES[@]}"; do
+            module_dir="$(dirname "$build_file")"
+            relative="\${module_dir#custom-sources/}"
+            lang="\${relative%%/*}"
+            slug="\${relative#*/}"
+
+            [[ "$slug" != */* ]] || { echo "Invalid module path: $module_dir"; exit 1; }
+            [[ "$lang" =~ ^[a-z]{2,3}$ ]] || { echo "Invalid language folder: $lang"; exit 1; }
+            [[ "$slug" =~ ^[a-z0-9]+$ ]] || { echo "Invalid source slug: $slug"; exit 1; }
+
+            echo "$lang/$slug" >> "$RUNNER_TEMP/modules.txt"
+          done
+
+          echo "Found custom modules:"
+          cat "$RUNNER_TEMP/modules.txt"
+
+      - name: Check signing configuration
+        env:
+          SIGNING_KEY: \${{ secrets.SIGNING_KEY }}
+          ALIAS: \${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: \${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in SIGNING_KEY ALIAS KEY_STORE_PASSWORD KEY_PASSWORD; do
+            if [[ -z "\${!name:-}" ]]; then
+              echo "::error::Missing GitHub Actions secret: $name. Follow docs/CUSTOM-EXTENSIONS.md."
+              exit 1
+            fi
+          done
+
+      - name: Clone only the required Keiyoushi build infrastructure
+        run: |
+          set -euo pipefail
+          UPSTREAM_DIR="$RUNNER_TEMP/extensions-source"
+          git clone --depth 1 --filter=blob:none --sparse https://github.com/keiyoushi/extensions-source.git "$UPSTREAM_DIR"
+          git -C "$UPSTREAM_DIR" sparse-checkout set --cone common compiler core gradle lib lib-multisrc
+
+          while IFS='/' read -r lang slug; do
+            git -C "$UPSTREAM_DIR" sparse-checkout add "src/$lang/$slug"
+            mkdir -p "$UPSTREAM_DIR/src/$lang"
+            cp -a "custom-sources/$lang/$slug" "$UPSTREAM_DIR/src/$lang/$slug"
+          done < "$RUNNER_TEMP/modules.txt"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "25"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Sign and build custom extensions
+        env:
+          SIGNING_KEY: \${{ secrets.SIGNING_KEY }}
+          ALIAS: \${{ secrets.ALIAS }}
+          KEY_STORE_PASSWORD: \${{ secrets.KEY_STORE_PASSWORD }}
+          KEY_PASSWORD: \${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          UPSTREAM_DIR="$RUNNER_TEMP/extensions-source"
+          ARTIFACTS_DIR="$RUNNER_TEMP/manga-hub-artifacts"
+          mkdir -p "$ARTIFACTS_DIR"
+
+          printf '%s' "$SIGNING_KEY" | base64 --decode > "$UPSTREAM_DIR/signingkey.jks"
+          trap 'rm -f "$UPSTREAM_DIR/signingkey.jks"' EXIT
+
+          mapfile -t MODULES < <(
+            while IFS='/' read -r lang slug; do
+              printf ':src:%s:%s:assembleRelease\n' "$lang" "$slug"
+            done < "$RUNNER_TEMP/modules.txt"
+          )
+
+          cd "$UPSTREAM_DIR"
+          ./gradlew --no-daemon "\${MODULES[@]}"
+
+          while IFS= read -r info_file; do
+            [[ -n "$info_file" ]] || continue
+            build_dir="$(dirname "$info_file")"
+            package_name="$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["packageName"])' "$info_file")"
+            destination="$ARTIFACTS_DIR/$package_name"
+            mkdir -p "$destination"
+            cp "$info_file" "$destination/keiyoushi-source-info.json"
+            cp -a "$build_dir/outputs" "$destination/"
+          done < <(find "$UPSTREAM_DIR/src" -path '*/build/keiyoushi-source-info.json' -type f | sort)
+
+          if ! find "$ARTIFACTS_DIR" -name '*.apk' -type f -print -quit | grep -q .; then
+            echo "::error::Build finished without producing any APK files."
+            exit 1
+          fi
+
+          FINGERPRINT="$(keytool -exportcert -keystore "$UPSTREAM_DIR/signingkey.jks" -alias "$ALIAS" -storepass "$KEY_STORE_PASSWORD" | sha256sum | awk '{print $1}')"
+          echo "$FINGERPRINT" > "$RUNNER_TEMP/manga-hub-signing-fingerprint.txt"
+
+      - name: Publish signed APKs as a GitHub release
+        env:
+          GH_TOKEN: \${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="mangahub-custom-\${GITHUB_SHA:0:12}"
+          ARTIFACTS_DIR="$RUNNER_TEMP/manga-hub-artifacts"
+          mapfile -d '' ASSETS < <(find "$ARTIFACTS_DIR" -type f \( -name '*.apk' -o -name '*.jar' \) -print0)
+          if (( \${#ASSETS[@]} == 0 )); then
+            echo "::error::No APK/JAR assets found."
+            exit 1
+          fi
+
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "Manga Hub custom extensions $TAG" \
+              --notes "Automated signed custom extension build from Manga Hub commit $GITHUB_SHA."
+          fi
+          gh release upload "$TAG" "\${ASSETS[@]}" --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Generate Mihon v2 repository index
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/protobuf"
+          curl -fsSL \
+            https://raw.githubusercontent.com/keiyoushi/extensions-source/main/.github/scripts/index_pb2.py \
+            -o "$RUNNER_TEMP/protobuf/index_pb2.py"
+          python -m pip install --disable-pip-version-check "protobuf==7.35.1"
+
+          TAG="mangahub-custom-\${GITHUB_SHA:0:12}"
+          FINGERPRINT="$(cat "$RUNNER_TEMP/manga-hub-signing-fingerprint.txt")"
+          PYTHONPATH="$RUNNER_TEMP/protobuf" python scripts/publish_custom_repo.py \
+            "$RUNNER_TEMP/manga-hub-artifacts" \
+            "$RUNNER_TEMP/manga-hub-published-index" \
+            "$TAG" \
+            "$FINGERPRINT"
+
+      - name: Publish the separate custom-repo branch
+        run: |
+          set -euo pipefail
+          cd "$GITHUB_WORKSPACE"
+
+          if git fetch --no-tags origin refs/heads/custom-repo:refs/remotes/origin/custom-repo 2>/dev/null; then
+            git switch -C custom-repo refs/remotes/origin/custom-repo
+          else
+            git switch --orphan custom-repo
+          fi
+
+          git rm -rf . >/dev/null 2>&1 || true
+          git clean -fdx
+          cp -a "$RUNNER_TEMP/manga-hub-published-index/." "$GITHUB_WORKSPACE/"
+
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Custom repository index is already current."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Publish Manga Hub custom extension index"
+            git push origin custom-repo
+          fi
